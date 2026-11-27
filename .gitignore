@@ -1,0 +1,6 @@
+/sentrybpf
+bpf/vmlinux.h
+internal/loader/execve_bpfel.go
+internal/loader/execve_bpfeb.go
+internal/loader/execve_bpfel.o
+internal/loader/execve_bpfeb.o
