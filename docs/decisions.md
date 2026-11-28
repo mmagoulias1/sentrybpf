@@ -18,6 +18,8 @@ The pid cache is deleted when `sched_process_exit` is observed. A host pid is ca
 
 The ring is 16MB. On this VM, containerd opens files fast enough to fill a 1MB ring and the scenario events were dropped.
 
+On SIGINT the reader keeps going until the ring times out or two seconds pass. The events already in the ring are the ones the signal is too late to prevent, and dropping them made a short test miss an exec that had already happened.
+
 ## Shell rule
 
 A shell counts when the executed file name is `sh`, `bash` or `dash`, the process is in a container, and neither the parent nor the caller is a shell or a container runtime (`runc`, `containerd-shim`, `docker-init`). runc labels its init thread `runc:[2:INIT]`, so a comm that starts with `runc` counts as the runtime. On the gcc workload, runc itself execs `/usr/bin/bash` and the parent comm is empty, so the caller comm is what shows it is the entrypoint.

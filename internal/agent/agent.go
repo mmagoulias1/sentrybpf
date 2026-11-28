@@ -59,28 +59,39 @@ func Run(opt Options) (Stats, error) {
 
 	var stats Stats
 	var reported uint64
+	// A signal does not mean the ring is empty. Events already reserved
+	// are still readable, and returning at once drops them.
+	var stopAt time.Time
 	for {
 		select {
 		case s := <-sig:
-			n, err := prog.Dropped()
-			if err != nil {
-				return stats, err
-			}
-			stats.Dropped = n
-			stats.Alerts = out.Count()
 			if s == syscall.SIGUSR1 {
+				n, err := prog.Dropped()
+				if err != nil {
+					return stats, err
+				}
+				stats.Dropped = n
+				stats.Alerts = out.Count()
 				fmt.Fprintf(opt.Stats, "snapshot events=%d dropped=%d alerts=%d\n", stats.Events, stats.Dropped, stats.Alerts)
 				continue
 			}
-			fmt.Fprintf(opt.Stats, "events=%d dropped=%d alerts=%d\n", stats.Events, stats.Dropped, stats.Alerts)
-			return stats, nil
+			if stopAt.IsZero() {
+				stopAt = time.Now().Add(2 * time.Second)
+			}
 		default:
 		}
 
-		prog.SetReadDeadline(time.Now().Add(200 * time.Millisecond))
+		wait := 200 * time.Millisecond
+		if !stopAt.IsZero() {
+			wait = 50 * time.Millisecond
+		}
+		prog.SetReadDeadline(time.Now().Add(wait))
 		raw, err := prog.Read()
 		if err != nil {
 			if loader.IsTimeout(err) {
+				if !stopAt.IsZero() {
+					return finish(prog, out, opt.Stats, stats)
+				}
 				n, derr := prog.Dropped()
 				if derr != nil {
 					return stats, derr
@@ -117,44 +128,57 @@ func Run(opt Options) (Stats, error) {
 			InContainer: info.InContainer,
 		}
 		hits := set.Match(ev)
-		if len(hits) == 0 {
-			continue
-		}
-		latency := latencyNS(raw.KtimeNS)
-		addr := ""
-		if ip := raw.IP(); ip != nil {
-			addr = ip.String()
-		}
-		var newUID *uint32
-		if raw.Type == event.TypeSetuid {
-			uid := raw.NewUID
-			newUID = &uid
-		}
-		for _, hit := range hits {
-			if err := out.Write(alert.Alert{
-				Rule:          hit.Name,
-				Severity:      hit.Severity,
-				Description:   hit.Description,
-				Event:         ev.Type,
-				Pid:           raw.Pid,
-				Ppid:          raw.Ppid,
-				UID:           raw.Uid,
-				Comm:          ev.Comm,
-				ParentComm:    info.ParentComm,
-				Exe:           info.Exe,
-				Path:          ev.Path,
-				Flags:         raw.Flags,
-				Addr:          addr,
-				Port:          raw.Port,
-				NewUID:        newUID,
-				ContainerID:   info.ContainerID,
-				ContainerName: info.ContainerName,
-				LatencyNS:     latency,
-			}); err != nil {
-				return stats, err
+		if len(hits) > 0 {
+			latency := latencyNS(raw.KtimeNS)
+			addr := ""
+			if ip := raw.IP(); ip != nil {
+				addr = ip.String()
+			}
+			var newUID *uint32
+			if raw.Type == event.TypeSetuid {
+				uid := raw.NewUID
+				newUID = &uid
+			}
+			for _, hit := range hits {
+				if err := out.Write(alert.Alert{
+					Rule:          hit.Name,
+					Severity:      hit.Severity,
+					Description:   hit.Description,
+					Event:         ev.Type,
+					Pid:           raw.Pid,
+					Ppid:          raw.Ppid,
+					UID:           raw.Uid,
+					Comm:          ev.Comm,
+					ParentComm:    info.ParentComm,
+					Exe:           info.Exe,
+					Path:          ev.Path,
+					Flags:         raw.Flags,
+					Addr:          addr,
+					Port:          raw.Port,
+					NewUID:        newUID,
+					ContainerID:   info.ContainerID,
+					ContainerName: info.ContainerName,
+					LatencyNS:     latency,
+				}); err != nil {
+					return stats, err
+				}
 			}
 		}
+		if !stopAt.IsZero() && time.Now().After(stopAt) {
+			return finish(prog, out, opt.Stats, stats)
+		}
 	}
+}
+
+func finish(prog *loader.Program, out *alert.Writer, statsOut io.Writer, stats Stats) (Stats, error) {
+	n, err := prog.Dropped()
+	if err != nil {
+		return stats, err
+	}
+	stats.Dropped = n
+	stats.Alerts = out.Count()
+	fmt.Fprintf(statsOut, "events=%d dropped=%d alerts=%d\n", stats.Events, stats.Dropped, stats.Alerts)
+	return stats, nil
 }
 
 func unspecified(raw event.Raw) bool {
