@@ -6,7 +6,7 @@ One struct carries every event. `version` is 1. A `pad` field keeps the 64-bit f
 
 `sys_enter_execve` runs before the new program is installed. `comm` is still the caller. Rules that name a shell compare the file name being executed, not `comm`.
 
-`sys_enter_execveat` is attached as well. On the GitHub runner the container runtime starts the test process with `execveat`, so an `execve`-only probe never saw `/tmp/sentry-true`. The pathname is the second argument. An empty pathname with `AT_EMPTY_PATH` is still invisible.
+`sys_enter_execveat` is attached as well. The pathname is the second argument. An empty pathname with `AT_EMPTY_PATH` is still invisible. On the GitHub runner, bpftrace on both exec tracepoints saw `/dev/shm/sentry-true` through `execve` and did not see `/tmp/sentry-true` in that same run.
 
 ## Dropped events
 
