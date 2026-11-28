@@ -1,0 +1,6 @@
+{
+  "benign_workloads": 3,
+  "false_positives": 0,
+  "other_alerts_during_window": 5,
+  "false_positive_rules": []
+}

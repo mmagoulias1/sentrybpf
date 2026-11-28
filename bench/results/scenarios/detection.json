@@ -1,0 +1,30 @@
+{
+  "rules": [
+    {
+      "rule": "container_shell",
+      "alerts": 1,
+      "detected": true
+    },
+    {
+      "rule": "sensitive_write",
+      "alerts": 3,
+      "detected": true
+    },
+    {
+      "rule": "unexpected_connect",
+      "alerts": 1,
+      "detected": true
+    },
+    {
+      "rule": "setuid_root",
+      "alerts": 1,
+      "detected": true
+    },
+    {
+      "rule": "tmp_exec",
+      "alerts": 2,
+      "detected": true
+    }
+  ],
+  "other_alerts": 0
+}
