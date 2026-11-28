@@ -35,7 +35,10 @@ jobs:
       - name: e2e
         run: |
           make build
+          sudo apt-get install -y bpftrace
           docker pull python:3.12-slim
+          sudo timeout 25 bpftrace -o /tmp/bpftrace.txt -e 'tracepoint:syscalls:sys_enter_execve,tracepoint:syscalls:sys_enter_execveat { printf("%s %s\n", probe, str(args->filename)); }' >/tmp/bpftrace.err 2>&1 &
+          sleep 3
           if ! mountpoint -q /sys/kernel/tracing; then
             sudo mount -t tracefs tracefs /sys/kernel/tracing || true
           fi
@@ -52,6 +55,10 @@ jobs:
             sudo kill -INT "$sudo_pid" || true
           fi
           wait "$sudo_pid" || true
+          echo "---- bpftrace ----"
+          grep -E 'tmp|shm|sentry|python|execve' /tmp/bpftrace.txt | head -50 || true
+          echo "---- bpftrace err ----"
+          head -30 /tmp/bpftrace.err || true
           python3 - << 'PY'
           import json
           from pathlib import Path
