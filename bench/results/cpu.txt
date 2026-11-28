@@ -1,0 +1,4 @@
+cpu_percent=107.4663
+seconds=10.003134
+clk_tck=100
+ticks=1075

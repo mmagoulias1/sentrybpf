@@ -1,0 +1,8 @@
+events=1779088
+dropped=18266919
+seconds=10.003134
+events_per_sec=177853.0609
+cpu_percent=107.4663
+latency_samples=200
+latency_p50_ns=4210042
+latency_p99_ns=7655875

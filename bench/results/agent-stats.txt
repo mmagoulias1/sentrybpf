@@ -1,0 +1,3 @@
+snapshot events=152584 dropped=0 alerts=0
+snapshot events=1931672 dropped=18266919 alerts=0
+events=1932677 dropped=18266923 alerts=0

@@ -1,0 +1,4 @@
+measured in a Docker Desktop Linux VM (linuxkit, arm64)
+Linux 88ad2001ec81 6.12.76-linuxkit #1 SMP Mon Jul 27 16:56:11 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
+aarch64
+Linux version 6.12.76-linuxkit (root@buildkitsandbox) (gcc (Alpine 15.2.0) 15.2.0, GNU ld (GNU Binutils) 2.45.1) #1 SMP Mon Jul 27 16:56:11 UTC 2026
