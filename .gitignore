@@ -1,6 +1,8 @@
 /sentrybpf
+bench/load
+bench/results/rules.cover
 bpf/vmlinux.h
-internal/loader/execve_bpfel.go
-internal/loader/execve_bpfeb.go
-internal/loader/execve_bpfel.o
-internal/loader/execve_bpfeb.o
+internal/loader/sentry_bpfel.go
+internal/loader/sentry_bpfeb.go
+internal/loader/sentry_bpfel.o
+internal/loader/sentry_bpfeb.o

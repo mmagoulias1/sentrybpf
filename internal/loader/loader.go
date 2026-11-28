@@ -7,75 +7,106 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"io"
 	"os"
-	"os/signal"
-	"syscall"
+	"time"
 
+	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/link"
 	"github.com/cilium/ebpf/ringbuf"
 	"github.com/cilium/ebpf/rlimit"
+
+	"github.com/mmagoulias1/sentrybpf/internal/event"
 )
 
-// Same layout as struct event in bpf/execve.bpf.c.
-type event struct {
-	Pid      uint32
-	Ppid     uint32
-	Comm     [16]byte
-	Filename [256]byte
+// Program is one loaded sentrybpf object and the links holding it in the kernel.
+type Program struct {
+	objs   sentryObjects
+	links  []link.Link
+	reader *ringbuf.Reader
 }
 
-func Run(w io.Writer) error {
+func Open() (*Program, error) {
 	if err := rlimit.RemoveMemlock(); err != nil {
-		return fmt.Errorf("memlock: %w", err)
+		return nil, fmt.Errorf("memlock: %w", err)
 	}
 
-	var objs execveObjects
-	if err := loadExecveObjects(&objs, nil); err != nil {
-		return fmt.Errorf("load: %w", err)
+	p := &Program{}
+	if err := loadSentryObjects(&p.objs, nil); err != nil {
+		return nil, fmt.Errorf("load: %w", err)
 	}
-	defer objs.Close()
 
-	tp, err := link.Tracepoint("syscalls", "sys_enter_execve", objs.HandleExecve, nil)
-	if err != nil {
-		return fmt.Errorf("attach: %w", err)
+	attach := []struct {
+		group string
+		name  string
+		prog  *ebpf.Program
+	}{
+		{"syscalls", "sys_enter_execve", p.objs.HandleExecve},
+		{"syscalls", "sys_enter_connect", p.objs.HandleConnect},
+		{"syscalls", "sys_enter_openat", p.objs.HandleOpenat},
+		{"syscalls", "sys_enter_setuid", p.objs.HandleSetuid},
+		{"sched", "sched_process_exit", p.objs.HandleExit},
 	}
-	defer tp.Close()
-
-	rd, err := ringbuf.NewReader(objs.Events)
-	if err != nil {
-		return fmt.Errorf("ringbuf %w", err)
-	}
-	defer rd.Close()
-
-	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
-	go func() {
-		<-sig
-		rd.Close()
-	}()
-
-	var rec ringbuf.Record
-	for {
-		if err := rd.ReadInto(&rec); err != nil {
-			if errors.Is(err, os.ErrClosed) {
-				return nil
-			}
-			return err
+	for _, a := range attach {
+		l, err := link.Tracepoint(a.group, a.name, a.prog, nil)
+		if err != nil {
+			p.Close()
+			return nil, fmt.Errorf("attach %s/%s: %w", a.group, a.name, err)
 		}
-
-		var ev event
-		if err := binary.Read(bytes.NewReader(rec.RawSample), binary.LittleEndian, &ev); err != nil {
-			return fmt.Errorf("decode: %w", err)
-		}
-
-		fmt.Fprintf(w, "pid=%d ppid=%d comm=%s filename=%s\n", ev.Pid, ev.Ppid, cString(ev.Comm[:]), cString(ev.Filename[:]))
+		p.links = append(p.links, l)
 	}
+
+	rd, err := ringbuf.NewReader(p.objs.Events)
+	if err != nil {
+		p.Close()
+		return nil, fmt.Errorf("ringbuf: %w", err)
+	}
+	p.reader = rd
+	return p, nil
 }
 
-func cString(b []byte) string {
-	if i := bytes.IndexByte(b, 0); i >= 0 {
-		b = b[:i]
+func (p *Program) Close() {
+	if p.reader != nil {
+		p.reader.Close()
 	}
-	return string(b)
+	for _, l := range p.links {
+		l.Close()
+	}
+	p.objs.Close()
+}
+
+func (p *Program) SetReadDeadline(t time.Time) {
+	p.reader.SetDeadline(t)
+}
+
+func (p *Program) Read() (event.Raw, error) {
+	var rec ringbuf.Record
+	if err := p.reader.ReadInto(&rec); err != nil {
+		return event.Raw{}, err
+	}
+	var raw event.Raw
+	if err := binary.Read(bytes.NewReader(rec.RawSample), binary.LittleEndian, &raw); err != nil {
+		return event.Raw{}, fmt.Errorf("decode: %w", err)
+	}
+	if raw.Version != event.Version {
+		return event.Raw{}, fmt.Errorf("event version %d, want %d", raw.Version, event.Version)
+	}
+	return raw, nil
+}
+
+// Dropped is the number of events the probe could not reserve.
+func (p *Program) Dropped() (uint64, error) {
+	var key uint32
+	var n uint64
+	if err := p.objs.Dropped.Lookup(&key, &n); err != nil {
+		return 0, err
+	}
+	return n, nil
+}
+
+func IsClosed(err error) bool {
+	return errors.Is(err, os.ErrClosed)
+}
+
+func IsTimeout(err error) bool {
+	return errors.Is(err, os.ErrDeadlineExceeded)
 }

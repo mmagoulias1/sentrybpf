@@ -1,0 +1,51 @@
+allow_ports: [53, 80, 443]
+
+rules:
+  - name: container_shell
+    severity: high
+    description: shell started in a container
+    match:
+      event: exec
+      comm: [sh, bash, dash]
+      in_container: true
+      parent_not_shell: true
+
+  - name: sensitive_write
+    severity: high
+    description: write to a password file or an ssh directory
+    match:
+      event: open
+      write: true
+      in_container: true
+      path_glob:
+        - /etc/passwd
+        - /etc/shadow
+        - /root/.ssh/*
+        - /var/tmp/sentrybpf-fixtures/passwd
+        - /var/tmp/sentrybpf-fixtures/shadow
+        - /var/tmp/sentrybpf-fixtures/ssh/*
+
+  - name: unexpected_connect
+    severity: medium
+    description: outbound connect to a port that is not on the allowlist
+    match:
+      event: connect
+      in_container: true
+      port_not_allowlisted: true
+
+  - name: setuid_root
+    severity: high
+    description: setuid(0) called by a process that is not root
+    match:
+      event: setuid
+      caller_not_root: true
+      uid_change_to: 0
+
+  - name: tmp_exec
+    severity: high
+    description: binary executed from /tmp or /dev/shm
+    match:
+      event: exec
+      path_glob:
+        - /tmp/*
+        - /dev/shm/*

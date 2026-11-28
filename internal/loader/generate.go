@@ -1,3 +1,3 @@
 package loader
 
-//go:generate go tool bpf2go -tags linux execve ../../bpf/execve.bpf.c -- -I../../bpf
+//go:generate go tool bpf2go -tags linux sentry ../../bpf/sentry.bpf.c -- -I../../bpf
