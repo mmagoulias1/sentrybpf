@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -59,6 +60,7 @@ func Run(opt Options) (Stats, error) {
 
 	var stats Stats
 	var reported uint64
+	var traced int
 	// A signal does not mean the ring is empty. Events already reserved
 	// are still readable, and returning at once drops them.
 	var stopAt time.Time
@@ -110,6 +112,13 @@ func Run(opt Options) (Stats, error) {
 		}
 
 		stats.Events++
+		if os.Getenv("SENTRY_TRACE") == "1" && raw.Type == event.TypeExec {
+			traced++
+			path := raw.PathString()
+			if traced <= 20 || strings.Contains(path, "tmp") || strings.Contains(path, "shm") || strings.Contains(path, "sentry") {
+				fmt.Fprintf(opt.Stats, "exec comm=%q path=%q\n", raw.CommString(), path)
+			}
+		}
 		info := cache.Lookup(raw.Pid, raw.Ppid, raw.CgroupID)
 		if raw.Type == event.TypeExit {
 			cache.Evict(raw.Pid)
