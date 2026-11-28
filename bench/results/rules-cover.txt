@@ -1,0 +1,13 @@
+github.com/mmagoulias1/sentrybpf/internal/rules/match.go:38:	Match		100.0%
+github.com/mmagoulias1/sentrybpf/internal/rules/match.go:48:	matchOne	100.0%
+github.com/mmagoulias1/sentrybpf/internal/rules/match.go:87:	entryParent	100.0%
+github.com/mmagoulias1/sentrybpf/internal/rules/match.go:95:	commMatch	100.0%
+github.com/mmagoulias1/sentrybpf/internal/rules/match.go:108:	globMatch	100.0%
+github.com/mmagoulias1/sentrybpf/internal/rules/match.go:121:	isWrite		100.0%
+github.com/mmagoulias1/sentrybpf/internal/rules/rules.go:66:	Load		100.0%
+github.com/mmagoulias1/sentrybpf/internal/rules/rules.go:76:	Parse		72.7%
+github.com/mmagoulias1/sentrybpf/internal/rules/rules.go:93:	compile		100.0%
+github.com/mmagoulias1/sentrybpf/internal/rules/rules.go:123:	checkRule	90.5%
+github.com/mmagoulias1/sentrybpf/internal/rules/rules.go:157:	Names		100.0%
+github.com/mmagoulias1/sentrybpf/internal/rules/rules.go:166:	Rule		100.0%
+total:								(statements)	95.2%

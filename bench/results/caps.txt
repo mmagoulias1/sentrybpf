@@ -1,0 +1,3 @@
+command: docker run --rm --cap-drop ALL --cap-add BPF --cap-add PERFMON --cap-add SYS_RESOURCE --entrypoint timeout -v /sys/kernel/btf:/sys/kernel/btf:ro -v /sys/kernel/debug:/sys/kernel/debug -v /sys/fs/bpf:/sys/fs/bpf -v "$PWD":/src -w /src sentrybpf-dev 3 ./sentrybpf run --rules rules/default.yaml --output /tmp/caps-alerts.jsonl
+result: attached. The agent printed the line below and then the timeout stopped it. debugfs was already mounted at /sys/kernel/debug/tracing on the VM. This process did not mount it.
+events=1049445 dropped=0 alerts=0

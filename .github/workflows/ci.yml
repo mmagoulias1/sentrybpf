@@ -1,0 +1,53 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.4"
+
+      - name: packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang llvm make gcc libc6-dev libbpf-dev \
+            linux-tools-common linux-tools-generic clang-format python3
+
+      - name: lint
+        run: |
+          gofmt -l cmd internal | tee /tmp/gofmt.out
+          test ! -s /tmp/gofmt.out
+          clang-format --dry-run -Werror bpf/sentry.bpf.c bpf/event.h
+          make generate
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+          golangci-lint run ./...
+
+      - name: test
+        run: make test
+
+      - name: e2e
+        run: |
+          make build
+          mkdir -p /tmp/sentry-e2e
+          sudo ./sentrybpf run --rules rules/default.yaml --output /tmp/sentry-e2e/alerts.jsonl >/tmp/sentry-e2e/stats.txt 2>&1 &
+          echo $! > /tmp/sentry-e2e/agent
+          sleep 1
+          ./scenarios/tmp_exec.sh
+          sleep 1
+          sudo kill -INT "$(cat /tmp/sentry-e2e/agent)"
+          python3 - << 'PY'
+          import json
+          from pathlib import Path
+          rows = [json.loads(line) for line in Path("/tmp/sentry-e2e/alerts.jsonl").read_text().splitlines() if line.strip()]
+          hit = [row for row in rows if row.get("rule") == "tmp_exec"]
+          if not hit:
+              raise SystemExit("tmp_exec did not alert")
+          print("e2e alerts", len(hit))
+          PY
