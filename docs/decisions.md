@@ -6,6 +6,8 @@ One struct carries every event. `version` is 1. A `pad` field keeps the 64-bit f
 
 `sys_enter_execve` runs before the new program is installed. `comm` is still the caller. Rules that name a shell compare the file name being executed, not `comm`.
 
+`sys_enter_execveat` is attached as well. On the GitHub runner the container runtime starts the test process with `execveat`, so an `execve`-only probe never saw `/tmp/sentry-true`. The pathname is the second argument. An empty pathname with `AT_EMPTY_PATH` is still invisible.
+
 ## Dropped events
 
 `bpf_ringbuf_reserve` returns NULL when the ring is full. The probe increments a one-entry array map and returns. It does not retry. Userspace prints the counter when it changes and again on exit.

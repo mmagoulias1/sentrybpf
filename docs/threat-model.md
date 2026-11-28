@@ -14,7 +14,7 @@ Syscalls made through `io_uring` do not pass these tracepoints. A process that s
 
 The path is the pointer passed to the syscall. It is not resolved. A relative path, a path with `..`, or a symlink does not get turned into the final file. A write to a sensitive file under another name does not match.
 
-`execveat`, `open`, `openat2`, `connect` via a raw socket that is not the `connect` syscall, and file writes through `mmap` are not probed.
+`execveat` is probed for its pathname argument. A call that passes an empty path and `AT_EMPTY_PATH` names the file by a directory fd, and that path is not recovered. `open`, `openat2`, `connect` via a raw socket that is not the `connect` syscall, and file writes through `mmap` are not probed.
 
 The shell rule looks at the file name `sh`, `bash` or `dash`. Another shell, or a rename of `bash`, does not match. The rule also ignores a shell whose caller or parent looks like runc or containerd, so a container that starts as a shell is quiet.
 

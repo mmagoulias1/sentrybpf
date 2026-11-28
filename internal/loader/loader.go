@@ -41,6 +41,7 @@ func Open() (*Program, error) {
 		prog  *ebpf.Program
 	}{
 		{"syscalls", "sys_enter_execve", p.objs.HandleExecve},
+		{"syscalls", "sys_enter_execveat", p.objs.HandleExecveat},
 		{"syscalls", "sys_enter_connect", p.objs.HandleConnect},
 		{"syscalls", "sys_enter_openat", p.objs.HandleOpenat},
 		{"syscalls", "sys_enter_setuid", p.objs.HandleSetuid},

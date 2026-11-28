@@ -83,6 +83,22 @@ int handle_execve(struct trace_event_raw_sys_enter *ctx)
 	return 0;
 }
 
+SEC("tracepoint/syscalls/sys_enter_execveat")
+int handle_execveat(struct trace_event_raw_sys_enter *ctx)
+{
+	struct event *e;
+
+	e = reserve_event();
+	if (!e)
+		return 0;
+
+	e->type = EVENT_EXEC;
+	/* args[0] is the directory fd. The path is the second argument. */
+	bpf_probe_read_user_str(&e->path, sizeof(e->path), (void *)ctx->args[1]);
+	bpf_ringbuf_submit(e, 0);
+	return 0;
+}
+
 SEC("tracepoint/syscalls/sys_enter_connect")
 int handle_connect(struct trace_event_raw_sys_enter *ctx)
 {
